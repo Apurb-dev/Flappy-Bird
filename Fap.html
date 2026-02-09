@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cyber-Flap | Apurb & Ayush</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #050505; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: 'Courier New', monospace; }
+        canvas { box-shadow: 0 0 50px #00f3ff55; border: 2px solid #00f3ff; cursor: crosshair; max-width: 100vw; max-height: 100vh; }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+canvas.width = 400;
+canvas.height = 600;
+
+let frames = 0;
+let score = 0;
+let highScore = localStorage.getItem('cyberFlapHS') || 0;
+let gameActive = true;
+let newRecord = false;
+
+const bird = {
+    x: 80, y: 300, velocity: 0, 
+    gravity: 0.25, jump: -5.2, 
+    radius: 12, trail: []
+};
+
+let pipes = [];
+
+function createPipe() {
+    const gap = 150;
+    const minHeight = 80;
+    const top = Math.random() * (canvas.height - gap - 2 * minHeight) + minHeight;
+    // Added 'dy' for vertical movement
+    pipes.push({ 
+        x: canvas.width, 
+        top: top, 
+        gap: gap, 
+        width: 60, 
+        passed: false,
+        dy: (Math.random() - 0.5) * 2 // Moves up or down
+    });
+}
+
+function drawBackground() {
+    let grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grd.addColorStop(0, "#0a0a2e");
+    grd.addColorStop(1, "#000000");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for(let i=0; i<25; i++) {
+        let x = (i * 50 + frames * 0.5) % canvas.width;
+        let y = (i * 30) % canvas.height;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+        ctx.fillRect(x, y, 2, 2);
+    }
+}
+
+function update() {
+    if (!gameActive) return;
+
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+    bird.trail.push({x: bird.x, y: bird.y});
+    if (bird.trail.length > 10) bird.trail.shift();
+
+    if (frames % 100 === 0) createPipe();
+
+    pipes.forEach((p, i) => {
+        p.x -= 3;
+        
+        // Move pipes up and down slightly for difficulty
+        if(score > 5) {
+            p.top += p.dy;
+            if(p.top < 50 || p.top + p.gap > canvas.height - 50) p.dy *= -1;
+        }
+
+        // Collision Logic
+        if (bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + p.width) {
+            if (bird.y - bird.radius < p.top || bird.y + bird.radius > p.top + p.gap) {
+                gameActive = false;
+            }
+        }
+        
+        if (!p.passed && bird.x > p.x + p.width) { 
+            score++; 
+            p.passed = true;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('cyberFlapHS', highScore);
+                newRecord = true;
+            }
+        }
+        if (p.x < -p.width) pipes.splice(i, 1);
+    });
+
+    if (bird.y + bird.radius > canvas.height || bird.y < 0) gameActive = false;
+    frames++;
+}
+
+function draw() {
+    drawBackground();
+
+    // Draw Pipes
+    pipes.forEach(p => {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#00f3ff";
+        ctx.fillStyle = "#00f3ff";
+        ctx.fillRect(p.x, 0, p.width, p.top);
+        ctx.fillRect(p.x, p.top + p.gap, p.width, canvas.height);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(p.x + 4, 0, p.width - 8, p.top - 4);
+        ctx.fillRect(p.x + 4, p.top + p.gap + 4, p.width - 8, canvas.height);
+    });
+
+    // Draw Bird
+    bird.trail.forEach((t, i) => {
+        ctx.fillStyle = `rgba(0, 255, 150, ${i/15})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, bird.radius * (i/10), 0, Math.PI*2);
+        ctx.fill();
+    });
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = "#00ff96";
+    ctx.fillStyle = "#00ff96";
+    ctx.beginPath();
+    ctx.arc(bird.x, bird.y, bird.radius, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // UI - Always Center Aligned for Safety
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 40px Courier New";
+    ctx.fillText(score, canvas.width/2, 60);
+    
+    ctx.font = "14px Courier New";
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fillText("BEST: " + highScore, canvas.width/2, 85);
+
+    // Fixed Credits at bottom
+    ctx.textAlign = "center";
+    ctx.font = "10px Courier New";
+    ctx.fillStyle = "#00f3ff";
+    ctx.fillText("DEVELOPED BY APURB & AYUSH", canvas.width / 2, canvas.height - 20);
+
+    if (!gameActive) {
+        ctx.fillStyle = "rgba(0,0,0,0.85)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.textAlign = "center"; // Forced center
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = "#ff0055";
+        ctx.fillStyle = "#ff0055";
+        ctx.font = "bold 30px Courier New";
+        ctx.fillText("SYSTEM CRASHED", canvas.width/2, canvas.height/2 - 40);
+        
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fff";
+        ctx.font = "20px Courier New";
+        ctx.fillText("SCORE: " + score, canvas.width/2, canvas.height/2 + 10);
+        
+        if(newRecord) {
+            ctx.fillStyle = "#00ff96";
+            ctx.fillText("NEW RECORD!", canvas.width/2, canvas.height/2 + 40);
+        }
+
+        ctx.font = "14px Courier New";
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.fillText("TAP SCREEN TO REBOOT", canvas.width/2, canvas.height/2 + 90);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+function flap() {
+    if (gameActive) bird.velocity = bird.jump;
+    else { 
+        bird.y = 300; bird.velocity = 0; bird.trail = []; 
+        pipes = []; score = 0; gameActive = true; newRecord = false;
+    }
+}
+
+window.addEventListener('keydown', e => { if(e.code === 'Space') flap(); });
+canvas.addEventListener('mousedown', flap);
+loop();
+</script>
+</body>
+</html>
